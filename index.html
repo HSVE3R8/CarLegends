@@ -2,39 +2,34 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Aussie Drift Legends</title>
-  <!-- Link our separate CSS file -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Drift Horizons: Open World</title>
   <link rel="stylesheet" href="style.css">
-  <!-- Load the global Three.js library safely -->
-  <script src="https://jsdelivr.net"></script>
 </head>
 <body>
 
-  <!-- Game Heads Up Display -->
+  <!-- Game UI Header -->
   <div id="hud">
-    <div class="panel">
-      <div class="stat">$<span id="cash">0</span></div>
-      <div class="sub" id="carName">Holden Commodore VF SS</div>
-      <div class="sub" style="color: #64748b; margin-top: 8px;">WASD / Arrows: Drive<br>Space: Handbrake<br>G: Garage</div>
-      <button id="openGarageBtn">Garage (G)</button>
+    <div class="hud-item cash-display">CASH: $<span id="cash-value">0</span></div>
+    <div class="hud-item drift-display" id="drift-wrapper">
+      DRIFT: <span id="drift-score">0</span> <span id="drift-multiplier">x1.0</span>
     </div>
-    <div class="panel" id="driftBox">
-      <div id="driftScore">0 PTS</div>
-      <div class="sub" id="driftStatus" style="color:#fbbf24;">READY TO SLIDE</div>
-    </div>
+    <div class="hud-item car-display">VEHICLE: <span id="car-name">---</span></div>
   </div>
 
-  <!-- Shop UI Modal Selection -->
-  <div id="garageModal">
-    <div id="garageCard">
-      <h2>Select Your Holden</h2>
-      <p class="sub" style="margin-bottom: 16px;">Available Funds: <span style="color:#4ade80; font-weight:700;">$<span id="garageCash">0</span></span></p>
-      <div id="carList"></div>
-      <button id="closeGarageBtn" style="background:#334155; margin-top:20px;">Exit Garage</button>
-    </div>
-  </div>
+  <!-- Primary Game Canvas -->
+  <main id="game-container">
+    <canvas id="gameCanvas" width="1024" height="640"></canvas>
+  </main>
 
-  <!-- Load our separate JavaScript game engine script -->
+  <!-- Garage and Car Lot Section -->
+  <section id="garage-panel">
+    <h2>Dealership & Tuning Garage</h2>
+    <div id="dealership-grid" class="car-grid"></div>
+  </section>
+
+  <!-- Load Modules -->
+  <script src="config.js"></script>
   <script src="game.js"></script>
 </body>
 </html>
