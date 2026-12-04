@@ -1,296 +1,226 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Drift Legends Lite</title>
+  <meta charset="UTF-8">
+  <title>Aussie Drift Legends</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: #111317; color: #f4f6f8; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; overflow: hidden; }
-    #hud { position: fixed; top: 16px; left: 16px; right: 16px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; z-index: 10; }
-    .panel { background: rgba(20, 24, 31, 0.88); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 12px 16px; backdrop-filter: blur(6px); }
-    .cash { font-size: 1.25rem; font-weight: 700; color: #4ade80; }
-    .drift-pts { font-size: 1rem; font-weight: 600; color: #facc15; margin-top: 4px; min-height: 1.2em; }
-    .car-name { font-size: 0.9rem; color: #9ca3af; margin-top: 2px; }
-    button { pointer-events: auto; background: #2563eb; color: white; border: none; border-radius: 8px; padding: 10px 16px; font-weight: 600; cursor: pointer; transition: background 0.15s; }
-    button:hover { background: #1d4ed8; }
-    button:disabled { background: #374151; color: #9ca3af; cursor: not-allowed; }
-    #garageModal { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.75); z-index: 20; align-items: center; justify-content: center; padding: 20px; }
-    #garageModal.open { display: flex; }
-    .modal-box { background: #181c24; border: 1px solid rgba(255,255,255,0.15); border-radius: 16px; max-width: 640px; width: 100%; padding: 24px; }
-    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
-    .car-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
-    .car-card { background: #222733; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
-    .swatch { width: 100%; height: 10px; border-radius: 999px; margin-bottom: 6px; }
-    .stats { font-size: 0.8rem; color: #cbd5e1; line-height: 1.45; }
-    canvas { border-radius: 12px; box-shadow: 0 20px 50px rgba(0,0,0,0.6); background: #2d5a27; }
-    .controls-hint { position: fixed; bottom: 12px; font-size: 0.8rem; color: #9ca3af; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { background: #0b0b0e; color: #fff; overflow: hidden; user-select: none; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    
+    #hud {
+      position: fixed; inset: 20px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; z-index: 5;
+    }
+    .panel {
+      background: rgba(18, 18, 24, 0.85); border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px; padding: 16px 20px; pointer-events: auto; backdrop-filter: blur(8px);
+    }
+    .stat { font-size: 28px; font-weight: 800; color: #4ade80; letter-spacing: -0.5px; }
+    .sub { font-size: 13px; color: #94a3b8; margin-top: 4px; font-weight: 500; }
+    #driftBox { text-align: right; min-width: 180px; }
+    #driftScore { font-size: 32px; font-weight: 900; color: #fbbf24; text-shadow: 0 0 10px rgba(251,191,36,0.3); }
+    
+    button {
+      background: #dc2626; color: #fff; border: none; border-radius: 8px;
+      padding: 10px 18px; font-weight: 700; cursor: pointer; margin-top: 12px;
+      transition: background 0.2s; width: 100%; text-transform: uppercase; font-size: 12px; letter-spacing: 0.5px;
+    }
+    button:hover { background: #b91c1c; }
+    button:disabled { background: #334155; color: #64748b; cursor: not-allowed; }
+
+    #garageModal {
+      display: none; position: fixed; inset: 0; background: rgba(10, 10, 14, 0.85);
+      align-items: center; justify-content: center; z-index: 10; backdrop-filter: blur(10px);
+    }
+    #garageCard {
+      background: #13131a; border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 16px; padding: 28px; width: 460px; max-width: 92vw; box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+    }
+    h2 { font-size: 24px; font-weight: 800; margin-bottom: 4px; letter-spacing: -0.5px; }
+    .carRow {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 16px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .carRow:last-of-type { border-bottom: none; }
+    .carInfo strong { font-size: 16px; color: #f8fafc; }
+    .badge { width: 12px; height: 12px; border-radius: 3px; display: inline-block; margin-right: 8px; }
   </style>
+  <!-- Load Three.js library -->
+  <script src="https://cloudflare.com"></script>
 </head>
 <body>
+
   <div id="hud">
     <div class="panel">
-      <div class="cash">$<span id="moneyDisplay">0</span></div>
-      <div class="drift-pts" id="driftDisplay"></div>
-      <div class="car-name" id="activeCarDisplay">Street Hatch</div>
+      <div class="stat">$<span id="cash">0</span></div>
+      <div class="sub" id="carName">Holden Commodore VF SS</div>
+      <div class="sub" style="color: #64748b; margin-top: 8px;">WASD / Arrows: Drive<br>Space: Handbrake<br>G: Garage</div>
+      <button id="openGarageBtn">Garage (G)</button>
     </div>
-    <button id="openGarageBtn">Garage [G]</button>
+    <div class="panel" id="driftBox">
+      <div id="driftScore">0 PTS</div>
+      <div class="sub" id="driftStatus" style="color:#fbbf24;">READY TO SLIDE</div>
+    </div>
   </div>
 
-  <canvas id="gameCanvas" width="1000" height="650"></canvas>
-
-  <div class="controls-hint">WASD / Arrows: Drive &nbsp;|&nbsp; Space: Handbrake Drift &nbsp;|&nbsp; G: Garage</div>
-
   <div id="garageModal">
-    <div class="modal-box">
-      <div class="modal-header">
-        <div>
-          <h2>Garage</h2>
-          <div style="color:#4ade80; font-weight:700; margin-top:2px;">Balance: $<span id="garageMoney">0</span></div>
-        </div>
-        <button id="closeGarageBtn" style="background:#374151;">Close</button>
-      </div>
-      <div class="car-grid" id="carList"></div>
+    <div id="garageCard">
+      <h2>Select Your Holden</h2>
+      <p class="sub" style="margin-bottom: 16px;">Available Funds: <span style="color:#4ade80; font-weight:700;">$<span id="garageCash">0</span></span></p>
+      <div id="carList"></div>
+      <button id="closeGarageBtn" style="background:#334155; margin-top:20px;">Exit Garage</button>
     </div>
   </div>
 
   <script>
-    const canvas = document.getElementById("gameCanvas");
-    const ctx = canvas.getContext("2d");
-
-    const CARS = [
-      { id: "hatch", name: "Street Hatch", price: 0, color: "#38bdf8", accel: 0.24, maxSpeed: 6.2, turn: 0.046, driftGrip: 0.94, mult: 1.0 },
-      { id: "coupe", name: "Turbo Coupe", price: 500, color: "#f97316", accel: 0.30, maxSpeed: 7.4, turn: 0.050, driftGrip: 0.95, mult: 1.35 },
-      { id: "jdm", name: "Midnight JDM", price: 1500, color: "#a855f7", accel: 0.36, maxSpeed: 8.6, turn: 0.054, driftGrip: 0.955, mult: 1.8 },
-      { id: "legend", name: "Apex Legend", price: 3500, color: "#ef4444", accel: 0.43, maxSpeed: 9.8, turn: 0.058, driftGrip: 0.96, mult: 2.5 }
+    // --- GAME ENGINE AND STATES ---
+    const cars = [
+      { id: "vf_ss", name: "Holden Commodore VF SS", price: 0, accel: 32, handling: 3.2, driftGrip: 0.94, color: "#dc2626", size: {w:2.1, l:4.9, h:1.4} },
+      { id: "maloo", name: "HSV Maloo R8 Ute", price: 2500, accel: 42, handling: 3.5, driftGrip: 0.92, color: "#f97316", size: {w:2.1, l:5.1, h:1.3} },
+      { id: "torana", name: "Holden Torana A9X LX", price: 7500, accel: 55, handling: 3.9, driftGrip: 0.89, color: "#facc15", size: {w:1.9, l:4.5, h:1.3} }
     ];
 
-    let money = 0;
-    let owned = new Set(["hatch"]);
-    let currentCar = CARS[0];
+    let cash = 0;
+    let owned = new Set(["vf_ss"]);
+    let currentCar = cars[0];
     let garageOpen = false;
 
-    const car = {
-      x: 500,
-      y: 120,
-      vx: 0,
-      vy: 0,
-      angle: 0,
-      drifting: false,
-      driftScore: 0,
-      driftTimer: 0
-    };
-
+    // Vehicle Physics Variable Layout
+    const vehicle = { x: 0, z: 0, vx: 0, vz: 0, angle: 0, speed: 0, rotSpeed: 0 };
+    let pendingDrift = 0;
+    let driftTimer = 0;
     const keys = {};
-    window.addEventListener("keydown", (e) => {
+
+    // --- INITIALIZE THREE.JS GRAPHICS ---
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x1a1a24);
+    scene.fog = new THREE.FogExp2(0x1a1a24, 0.015);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    document.body.appendChild(renderer.domElement);
+
+    // Lights
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+    scene.add(ambientLight);
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    dirLight.position.set(100, 150, 50);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
+
+    // Environment/Ground Floor Grid
+    const floorGeo = new THREE.PlaneGeometry(2000, 2000);
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x222530, roughness: 0.8 });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const grid = new THREE.GridHelper(2000, 100, 0x475569, 0x334155);
+    grid.position.y = 0.01;
+    scene.add(grid);
+
+    // Generate a simple race track layout
+    const trackPoints = [
+      new THREE.Vector3(0, 0.02, 0),
+      new THREE.Vector3(120, 0.02, 30),
+      new THREE.Vector3(200, 0.02, 150),
+      new THREE.Vector3(100, 0.02, 280),
+      new THREE.Vector3(-120, 0.02, 200),
+      new THREE.Vector3(-180, 0.02, 50)
+    ];
+    const trackCurve = new THREE.CatmullRomCurve3(trackPoints, true);
+    const trackGeo = new THREE.TubeGeometry(trackCurve, 64, 18, 16, true);
+    const trackMat = new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.6 });
+    const trackMesh = new THREE.Mesh(trackGeo, trackMat);
+    trackMesh.scale.set(1, 0.01, 1); // Flatten it on the ground floor
+    scene.add(trackMesh);
+
+    // --- CAR GENERATOR MECHANISM ---
+    let carGroup = new THREE.Group();
+    scene.add(carGroup);
+
+    function buildCarMesh(config) {
+      // Clear old meshes
+      while(carGroup.children.length > 0){ carGroup.remove(carGroup.children[0]); }
+
+      const bodyGeo = new THREE.BoxGeometry(config.size.w, config.size.h, config.size.l);
+      const bodyMat = new THREE.MeshStandardMaterial({ color: config.color, roughness: 0.2, metalness: 0.5 });
+      const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+      bodyMesh.position.y = config.size.h / 2 + 0.2;
+      bodyMesh.castShadow = true;
+      carGroup.add(bodyMesh);
+
+      // Simple Greenhouse cabin glass structure
+      const cabinGeo = new THREE.BoxGeometry(config.size.w * 0.85, config.size.h * 0.6, config.size.l * 0.5);
+      const cabinMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1 });
+      const cabinMesh = new THREE.Mesh(cabinGeo, cabinMat);
+      cabinMesh.position.set(0, config.size.h + 0.1, -config.size.l * 0.05);
+      carGroup.add(cabinMesh);
+
+      // Spoiler wing
+      const wingGeo = new THREE.BoxGeometry(config.size.w * 0.9, 0.1, 0.4);
+      const wingMesh = new THREE.Mesh(wingGeo, bodyMat);
+      wingMesh.position.set(0, config.size.h + 0.1, config.size.l / 2 - 0.2);
+      carGroup.add(wingMesh);
+    }
+    buildCarMesh(currentCar);
+
+    // --- PARTICLES / SMOKE SYSTEM ---
+    const particles = [];
+    const smokeGeo = new THREE.SphereGeometry(0.4, 4, 4);
+    const smokeMat = new THREE.MeshBasicMaterial({ color: 0xcccccc, transparent: true, opacity: 0.4 });
+
+    function createSmoke(x, z) {
+      const p = new THREE.Mesh(smokeGeo, smokeMat.clone());
+      p.position.set(x + (Math.random()-0.5), 0.2, z + (Math.random()-0.5));
+      scene.add(p);
+      particles.push({ mesh: p, life: 1.0 });
+    }
+
+    // --- INPUT CONTROLS ---
+    window.addEventListener('keydown', (e) => {
       keys[e.key.toLowerCase()] = true;
-      if (e.key.toLowerCase() === "g") toggleGarage(!garageOpen);
+      if (e.key.toLowerCase() === 'g') toggleGarage();
     });
-    window.addEventListener("keyup", (e) => {
-      keys[e.key.toLowerCase()] = false;
-    });
+    window.addEventListener('keyup', (e) => keys[e.key.toLowerCase()] = false);
 
-    const moneyDisplay = document.getElementById("moneyDisplay");
-    const garageMoney = document.getElementById("garageMoney");
-    const driftDisplay = document.getElementById("driftDisplay");
-    const activeCarDisplay = document.getElementById("activeCarDisplay");
-    const garageModal = document.getElementById("garageModal");
-    const carList = document.getElementById("carList");
-
-    function updateHUD() {
-      moneyDisplay.textContent = Math.floor(money).toLocaleString();
-      garageMoney.textContent = Math.floor(money).toLocaleString();
-      activeCarDisplay.textContent = `${currentCar.name} (${currentCar.mult}x Drift Bonus)`;
-      if (car.driftScore > 0) {
-        driftDisplay.textContent = `DRIFTING +$${Math.floor(car.driftScore)}`;
-      } else {
-        driftDisplay.textContent = "";
-      }
+    // --- UI ROUTINES ---
+    function toggleGarage() {
+      garageOpen = !garageOpen;
+      document.getElementById("garageModal").style.display = garageOpen ? "flex" : "none";
+      if (garageOpen) renderGarage();
     }
-
-    function toggleGarage(open) {
-      garageOpen = open;
-      garageModal.classList.toggle("open", open);
-      if (open) renderGarage();
-    }
+    document.getElementById("openGarageBtn").onclick = toggleGarage;
+    document.getElementById("closeGarageBtn").onclick = toggleGarage;
 
     function renderGarage() {
-      carList.innerHTML = "";
-      CARS.forEach((c) => {
+      document.getElementById("garageCash").textContent = Math.floor(cash);
+      const list = document.getElementById("carList");
+      list.innerHTML = "";
+      cars.forEach(c => {
         const isOwned = owned.has(c.id);
         const isEquipped = currentCar.id === c.id;
-        const card = document.createElement("div");
-        card.className = "car-card";
-        card.innerHTML = `
+        const row = document.createElement("div");
+        row.className = "carRow";
+        row.innerHTML = `
+          <div class="carInfo">
+            <div><span class="badge" style="background:${c.color}"></span><strong>${c.name}</strong></div>
+            <div class="sub">Power: ${c.accel}kW • Slip Traction: ${c.driftGrip}</div>
+          </div>
           <div>
-            <div class="swatch" style="background:${c.color}"></div>
-            <strong>${c.name}</strong>
-            <div class="stats">
-              Top Speed: ${c.maxSpeed}<br>
-              Handling: ${Math.round(c.turn * 1000)}<br>
-              Drift Pay: ${c.mult}x<br>
-              Price: ${c.price === 0 ? "Starter" : "$" + c.price}
-            </div>
+            ${isEquipped ? '<span class="sub" style="color:#64748b">Active</span>' : 
+              isOwned ? `<button style="background:#2563eb;" onclick="selectCar('${c.id}')">Drive</button>` : 
+              `<button ${cash < c.price ? "disabled" : ""} onclick="buyCar('${c.id}')">Buy $${c.price}</button>`}
           </div>
         `;
-        const btn = document.createElement("button");
-        if (isEquipped) {
-          btn.textContent = "Equipped";
-          btn.disabled = true;
-        } else if (isOwned) {
-          btn.textContent = "Select Car";
-          btn.onclick = () => {
-            currentCar = c;
-            updateHUD();
-            renderGarage();
-          };
-        } else {
-          btn.textContent = `Buy ($${c.price})`;
-          btn.disabled = money < c.price;
-          btn.onclick = () => {
-            if (money >= c.price) {
-              money -= c.price;
-              owned.add(c.id);
-              currentCar = c;
-              updateHUD();
-              renderGarage();
-            }
-          };
-        }
-        card.appendChild(btn);
-        carList.appendChild(card);
+        list.appendChild(row);
       });
     }
 
-    document.getElementById("openGarageBtn").onclick = () => toggleGarage(true);
-    document.getElementById("closeGarageBtn").onclick = () => toggleGarage(false);
-
-    function drawMap() {
-      ctx.fillStyle = "#244720";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      // Outer & inner road loop
-      ctx.save();
-      ctx.strokeStyle = "#374151";
-      ctx.lineWidth = 130;
-      ctx.lineJoin = "round";
-      ctx.strokeRect(130, 120, canvas.width - 260, canvas.height - 240);
-
-      // Center dashed line
-      ctx.strokeStyle = "#e5e7eb";
-      ctx.lineWidth = 3;
-      ctx.setLineDash([18, 18]);
-      ctx.strokeRect(130, 120, canvas.width - 260, canvas.height - 240);
-      ctx.restore();
-
-      // Drift zone markers on corners
-      const corners = [
-        [130, 120],
-        [canvas.width - 130, 120],
-        [canvas.width - 130, canvas.height - 120],
-        [130, canvas.height - 120]
-      ];
-      ctx.fillStyle = "rgba(250, 204, 21, 0.14)";
-      corners.forEach(([cx, cy]) => {
-        ctx.beginPath();
-        ctx.arc(cx, cy, 78, 0, Math.PI * 2);
-        ctx.fill();
-      });
-    }
-
-    function update() {
-      if (garageOpen) return;
-
-      const up = keys["w"] || keys["arrowup"];
-      const down = keys["s"] || keys["arrowdown"];
-      const left = keys["a"] || keys["arrowleft"];
-      const right = keys["d"] || keys["arrowright"];
-      const handbrake = keys[" "];
-
-      const forwardX = Math.cos(car.angle);
-      const forwardY = Math.sin(car.angle);
-
-      if (up) {
-        car.vx += forwardX * currentCar.accel;
-        car.vy += forwardY * currentCar.accel;
-      }
-      if (down) {
-        car.vx -= forwardX * currentCar.accel * 0.7;
-        car.vy -= forwardY * currentCar.accel * 0.7;
-      }
-
-      const speed = Math.hypot(car.vx, car.vy);
-      if (speed > 0.2) {
-        const dir = (down && !up) ? -1 : 1;
-        if (left) car.angle -= currentCar.turn * dir * Math.min(1.2, speed / 3);
-        if (right) car.angle += currentCar.turn * dir * Math.min(1.2, speed / 3);
-      }
-
-      // Lateral velocity decomposition for realistic-feeling arcade drift
-      const rightX = -forwardY;
-      const rightY = forwardX;
-      const forwardVel = car.vx * forwardX + car.vy * forwardY;
-      let lateralVel = car.vx * rightX + car.vy * rightY;
-
-      const grip = handbrake ? currentCar.driftGrip : 0.82;
-      lateralVel *= grip;
-
-      car.vx = forwardX * forwardVel + rightX * lateralVel;
-      car.vy = forwardY * forwardVel + rightY * lateralVel;
-
-      // Drag & max speed
-      car.vx *= 0.985;
-      car.vy *= 0.985;
-      const newSpeed = Math.hypot(car.vx, car.vy);
-      if (newSpeed > currentCar.maxSpeed) {
-        car.vx = (car.vx / newSpeed) * currentCar.maxSpeed;
-        car.vy = (car.vy / newSpeed) * currentCar.maxSpeed;
-}
-car.x += car.vx;
-car.y += car.vy;
-// Keep inside arena bounds
-car.x = Math.max(36, Math.min(canvas.width - 36, car.x));
-car.y = Math.max(36, Math.min(canvas.height - 36, car.y));
-// Drift scoring
-const slipAngle = Math.abs(lateralVel);
-if (newSpeed > 2.5 && slipAngle > 1.35) {
-car.drifting = true;
-car.driftScore += slipAngle * 0.35 * currentCar.mult;
-car.driftTimer = 45;
-} else if (car.driftTimer > 0) {
-car.driftTimer--;
-} else if (car.driftScore > 0) {
-money += car.driftScore;
-car.driftScore = 0;
-car.drifting = false;
-}
-updateHUD();
-}
-function drawCar() {
-ctx.save();
-ctx.translate(car.x, car.y);
-ctx.rotate(car.angle);
-// Car body
-ctx.fillStyle = currentCar.color;
-ctx.beginPath();
-ctx.roundRect(-20, -11, 40, 22, 6);
-ctx.fill();
-// Windshield
-ctx.fillStyle = "#0f172a";
-ctx.fillRect(2, -8, 10, 16);
-// Headlights
-ctx.fillStyle = "#fef08a";
-ctx.fillRect(18, -9, 3, 5);
-ctx.fillRect(18, 4, 3, 5);
-ctx.restore();
-}
-function loop() {
-update();
-drawMap();
-drawCar();
-requestAnimationFrame(loop);
-}
-updateHUD();
-loop();
-
-
+    window.buyCar = (id) => {
+      const target = cars.find(c => c.id === id);
+      if(cash >= target.price) { cash -= target.price; owned.add(id); currentCar = target; buildCarMesh(target); updateHUD(); renderGarage(); }
+    };
