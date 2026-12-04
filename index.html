@@ -224,3 +224,88 @@
       const target = cars.find(c => c.id === id);
       if(cash >= target.price) { cash -= target.price; owned.add(id); currentCar = target; buildCarMesh(target); updateHUD(); renderGarage(); }
     };
+window.selectCar = (id) => {
+currentCar = cars.find(c => c.id === id); buildCarMesh(currentCar); updateHUD(); renderGarage();
+};
+function updateHUD() {
+document.getElementById("cash").textContent = Math.floor(cash);
+document.getElementById("carName").textContent = currentCar.name;
+}
+// --- PHYSICS ENGINE AND ANIMATION LOOP ---
+const clock = new THREE.Clock();
+function tick() {
+requestAnimationFrame(tick);
+const dt = Math.min(0.03, clock.getDelta());
+if (!garageOpen) {
+// Linear Input Mapping
+const forward = (keys["w"] || keys["arrowup"] ? 1 : 0) - (keys["s"] || keys["arrowdown"] ? 1 : 0);
+const steer = (keys["d"] || keys["arrowright"] ? 1 : 0) - (keys["a"] || keys["arrowleft"] ? 1 : 0);
+const handbrake = keys[" "];
+// Frame Rotational Calculations
+if (vehicle.speed > 2) {
+const rDir = vehicle.speed > 0 ? 1 : -1;
+vehicle.angle -= steer * currentCar.handling * dt * rDir * Math.min(1, Math.abs(vehicle.speed)/30);
+}
+// Acceleration and Ground Drag Mechanics
+if (forward !== 0) {
+vehicle.speed += forward * currentCar.accel * dt;
+} else {
+vehicle.speed *= Math.pow(0.96, dt * 60);
+}
+vehicle.speed = Math.max(-30, Math.min(90, vehicle.speed));
+// Heading Direction vs Vector Heading Velocity (Slip Angles)
+const fx = Math.sin(vehicle.angle), fz = Math.cos(vehicle.angle);
+const rx = fz, rz = -fx;
+const fVel = vehicle.speed;
+const latFactor = handbrake ? currentCar.driftGrip : 0.82;
+vehicle.vx = fx * fVel;
+vehicle.vz = fz * fVel;
+// Position Updates
+vehicle.x += vehicle.vx * dt;
+vehicle.z += vehicle.vz * dt;
+carGroup.position.set(vehicle.x, 0, vehicle.z);
+carGroup.rotation.y = vehicle.angle + Math.PI; // Flip facing orientation
+// Drift Evaluation Rules
+const isDrifting = Math.abs(steer) > 0.1 && Math.abs(vehicle.speed) > 35;
+if (isDrifting) {
+pendingDrift += Math.abs(vehicle.speed) * dt * 0.8;
+driftTimer = 0.5;
+document.getElementById("driftScore").textContent = ${Math.floor(pendingDrift)} PTS;
+document.getElementById("driftStatus").textContent = "DRIFTING";
+createSmoke(vehicle.x, vehicle.z);
+} else if (pendingDrift > 0) {
+driftTimer -= dt;
+if (driftTimer <= 0) {
+cash += Math.round(pendingDrift);
+pendingDrift = 0;
+updateHUD();
+document.getElementById("driftStatus").textContent = "CASH BANKED!";
+}
+}
+// Dynamic Fluid Smooth Follow Camera
+const camDist = 14; const camHeight = 5;
+const targetCamX = vehicle.x - fx * camDist;
+const targetCamZ = vehicle.z - fz * camDist;
+camera.position.x += (targetCamX - camera.position.x) * 0.1;
+camera.position.z += (targetCamZ - camera.position.z) * 0.1;
+camera.position.y += ((vehicle.y || 0) + camHeight - camera.position.y) * 0.1;
+camera.lookAt(vehicle.x, 1, vehicle.z);
+}
+// Handle smoke rendering cleanup operations
+for (let i = particles.length - 1; i >= 0; i--) {
+const p = particles[i]; p.life -= dt * 1.5;
+p.mesh.material.opacity = p.life * 0.4;
+p.mesh.scale.setScalar(1 + (1 - p.life) * 2);
+if (p.life <= 0) { scene.remove(p.mesh); particles.splice(i, 1); }
+}
+renderer.render(scene, camera);
+}
+// --- INITIATE PROCESSES ---
+updateHUD();
+tick();
+window.addEventListener('resize', () => {
+camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+
